@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Medical Zenith: Core V3 - Deep Adaptive Engine</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;500;700;900&family=Exo+2:wght@400;700;900&display=swap');
+
+        :root {
+            --primary: #00f0ff; /* Neon Cyan */
+            --primary-dark: #005f73;
+            --accent: #ff0077; /* Neon Pink/Red */
+            --success: #00ff9d;
+            --warning: #ffe600;
+            --bg-dark: #091017; 
+            --panel-bg: rgba(10, 25, 40, 0.98);
+            --glass-border: 1px solid rgba(0, 240, 255, 0.2);
+            --font-ar: 'Cairo', sans-serif;
+            --font-en: 'Exo 2', sans-serif;
+        }
+
+        /* --- Global & Performance Optimization --- */
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0; background-color: var(--bg-dark); font-family: var(--font-ar);
+            color: #fff; height: 100vh; overflow: hidden; display: flex;
+            justify-content: center; align-items: center;
+            background-image: 
+                radial-gradient(circle at 10% 10%, rgba(0, 240, 255, 0.1) 0%, transparent 25%),
+                radial-gradient(circle at 90% 90%, rgba(255, 0, 119, 0.1) 0%, transparent 25%),
+                linear-gradient(180deg, #091017 0%, #152233 100%);
+        }
+
+        .app-container {
+            width: 100%; max-width: 700px; height: 100%; max-height: 900px;
+            position: relative; display: flex; flex-direction: column;
+            transition: all 0.3s ease;
+        }
+
+        @media (min-width: 768px) {
+            .app-container {
+                height: 90vh; border: var(--glass-border); border-radius: 28px;
+                background: var(--panel-bg); box-shadow: 0 0 80px rgba(0, 240, 255, 0.15);
+                backdrop-filter: blur(25px); overflow: hidden;
+            }
+        }
+
+        .screen {
+            display: none; flex-direction: column; align-items: center; justify-content: flex-start;
+            width: 100%; height: 100%; padding: 20px; text-align: center;
+            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out; 
+            will-change: opacity, transform;
+            overflow-y: auto;
+        }
+        .screen.active { display: flex; opacity: 1; transform: scale(1); }
+
+        /* --- Header / Navigation --- */
+        .app-header {
+            display: flex; justify-content: space-around; padding: 10px 10px;
+            background: rgba(0, 240, 255, 0.05); border-bottom: 2px solid rgba(0, 240, 255, 0.1);
+            position: sticky; top: 0; z-index: 10;
+        }
+        .nav-btn {
+            background: none; border: none; color: #aaa; padding: 8px 10px;
+            cursor: pointer; font-size: 0.9rem; transition: all 0.2s;
+            flex-grow: 1;
+        }
+        .nav-btn.active { 
+            color: var(--primary); 
+            border-bottom: 3px solid var(--primary);
+            filter: drop-shadow(0 0 5px var(--primary));
+            font-weight: bold;
+        }
+
+        /* --- Typography & Buttons --- */
+        h1 {
+            font-size: clamp(2rem, 5vw, 3.5rem); font-family: var(--font-en);
+            background: linear-gradient(to right, #fff, var(--primary), var(--accent));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 12px rgba(0, 240, 255, 0.4));
+            margin-top: 10px;
+        }
+        h3 { color: var(--warning); margin-top: 20px; }
+        .btn {
+            background: rgba(0, 240, 255, 0.08); color: var(--primary);
+            border: 2px solid var(--primary-dark); padding: 16px 45px;
+            font-size: 1.3rem; font-weight: bold; border-radius: 60px;
+            cursor: pointer; transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            font-family: var(--font-ar); margin-top: 25px;
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.3), inset 0 0 5px rgba(0, 240, 255, 0.1);
+        }
+        .btn:hover {
+            background: var(--primary); color: var(--bg-dark);
+            box-shadow: 0 0 35px var(--primary); transform: translateY(-3px) scale(1.01);
+        }
+
+        /* --- Game Screen UI --- */
+        .main-word {
+            font-size: clamp(2.5rem, 7vw, 4rem); font-weight: 900;
+            color: var(--primary); text-shadow: 0 0 20px rgba(0, 240, 255, 0.5);
+            margin: 10px 0; letter-spacing: 2px;
+            transition: transform 0.2s ease-out, opacity 0.2s ease-out;
+        }
+        .attention-flag {
+            color: var(--accent); font-size: 0.7em; margin-left: 5px;
+            animation: pulse 1s infinite alternate;
+            filter: drop-shadow(0 0 5px var(--accent));
+        }
+
+        .options-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px; width: 100%;
+            max-width: 500px;
+        }
+        @media (max-width: 500px) {
+            .options-grid { grid-template-columns: 1fr; }
+        }
+
+        .opt-btn {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15);
+            padding: 20px; border-radius: 15px; font-size: clamp(1rem, 4vw, 1.15rem); 
+            cursor: pointer; transition: all 0.15s ease-out;
+            color: #fff;
+            text-align: center;
+        }
+        .opt-btn.correct {
+            background: rgba(0, 255, 157, 0.3); border-color: var(--success);
+            box-shadow: 0 0 20px rgba(0, 255, 157, 0.5);
+        }
+        .opt-btn.wrong {
+            background: rgba(255, 0, 119, 0.3); border-color: var(--accent);
+            animation: shake 0.5s;
+        }
+
+        /* --- Stage Progress & Recall Score --- */
+        .stage-progress {
+            width: 100%; max-width: 500px; margin: 15px 0;
+            background: #222; border-radius: 10px; overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .stage-fill {
+            height: 12px;
+            background: linear-gradient(90deg, var(--accent), var(--primary));
+            transition: width 0.5s ease;
+            box-shadow: 0 0 5px var(--primary);
+        }
+        .stage-info {
+            display: flex; justify-content: space-between; padding: 5px 10px;
+            font-size: 0.85rem; color: #ccc;
+        }
+        .recall-score-box {
+            background: rgba(0, 240, 255, 0.1); padding: 10px 20px; border-radius: 10px;
+            margin-top: 15px; width: 100%; max-width: 500px;
+        }
+        .recall-score-label {
+            font-size: 0.9rem; color: var(--primary);
+        }
+        .recall-score-val {
+            font-size: 1.8rem; font-weight: 900; color: var(--warning);
+            font-family: var(--font-en);
+            text-shadow: 0 0 5px var(--warning);
+        }
+
+        /* --- Next Review Screen --- */
+        .review-list {
+            list-style: none; padding: 0; width: 100%; max-width: 500px;
+            text-align: right;
+        }
+        .review-item {
+            display: flex; justify-content: space-between; padding: 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            align-items: center;
+        }
+        .review-word {
+            color: var(--primary); font-family: var(--font-en); font-weight: bold;
+        }
+        .review-date {
+            font-size: 0.8rem; color: #ccc;
+        }
+        .review-item.overdue .review-date {
+            color: var(--accent); font-weight: bold;
+        }
+        .stat-counters {
+            display: flex; gap: 10px; font-family: var(--font-en);
+            font-size: 0.9rem; align-items: center;
+        }
+        .stat-iq { color: var(--warning); }
+        .stat-ef { color: var(--primary); font-size: 0.8rem; }
+
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <div class="app-header">
+            <button class="nav-btn active" data-screen="screen-start" onclick="game.showScreen('screen-start')">البدء</button>
+            <button class="nav-btn" data-screen="screen-next-review" onclick="game.showNextReview()">المراجعات</button>
+            <button class="nav-btn" data-screen="screen-stats" onclick="game.showStats()">الإحصائيات</button>
+            <button class="nav-btn" data-screen="screen-settings" onclick="game.showScreen('screen-settings')">⚙️</button>
+        </div>
+
+        <div id="screen-start" class="screen active" style="justify-content: center;">
+            <div style="font-size: 5rem; margin-bottom: 10px;">🔬</div>
+            <h1>Deep Adaptive Engine V3</h1>
+            <p style="color:var(--primary);">نظام الإتقان التكيفي (SuperMemo-like)</p>
+            <div class="recall-score-box">
+                <span class="recall-score-label">متوسط معامل السهولة (EF) الكلي:</span><br>
+                <span class="recall-score-val" id="overall-ef">--</span>
+            </div>
+            <p style="color:#aaa; font-size:0.9rem;">اضغط للبدء. سيقوم النظام بترتيب الكلمات التي تحتاج مراجعة الآن.</p>
+            <button class="btn" onclick="game.start()">بدء جلسة المراجعة</button>
+        </div>
+
+        <div id="screen-game" class="screen" style="padding-top: 50px;">
+            <div style="display: flex; justify-content: space-between; width: 100%; max-width: 500px; margin-bottom: 20px;">
+                <span class="stat-val" id="ui-round-count" style="color:var(--primary);">الجولة: 0</span>
+                <span class="level-badge" id="ui-module" style="background:var(--success);">Module 1</span>
+                <span class="stat-val" style="color:var(--warning)" id="ui-current-iq">EF: 0</span>
+            </div>
+            
+            <div class="vital-container" style="width: 100%; max-width: 500px;">
+                <div class="bar-frame"><div class="bar-fill" id="ui-health"></div></div>
+            </div>
+
+            <div class="stage-progress">
+                <div class="stage-info">
+                    <span id="stage-name">المرحلة الحالية</span>
+                    <span id="stage-progress-count">--</span>
+                </div>
+                <div class="stage-fill" id="stage-bar" style="width:0%;"></div>
+            </div>
+
+            <div class="question-card" style="width: 100%; max-width: 500px; margin-top: 20px; padding: 30px;">
+                <div class="word-meta" id="ui-type" style="font-family: var(--font-en); color: var(--accent);">TYPE</div>
+                <div class="main-word" id="ui-word">SAMPLE</div>
+            </div>
+
+            <div class="options-grid" id="ui-options">
+                </div>
+        </div>
+
+        <div id="screen-end" class="screen" style="justify-content: center;">
+            <h1 style="font-size: 2.5rem;">تقرير الجلسة</h1>
+            <div style="font-size: 4rem; margin: 10px 0;" id="end-icon"></div>
+            <h2 id="end-title" style="margin:0; color: var(--primary);">تم الإنجاز</h2>
+            
+            <p>الكلمات المراجعة: <span class="stat-val" id="end-rounds" style="font-size:1.5rem;">0</span></p>
+
+            <h3 style="color:var(--accent); margin-top:20px;">الكلمات التي فشلت في مراجعتها (تظهر قريباً) 📝</h3>
+            <div class="mistakes-list" id="mistakes-container" style="width:100%; max-width: 500px; min-height: 100px;">
+                </div>
+            <button class="btn" onclick="game.start()">بدء جلسة جديدة</button>
+        </div>
+        
+        <div id="screen-next-review" class="screen">
+            <h1 style="font-size: 2.5rem;">🗓️ الكلمات للمراجعة</h1>
+            <p style="color:#aaa;">تاريخ الظهور المتوقع للكلمات المتقنة.</p>
+            <ul class="review-list" id="review-list-container">
+                </ul>
+        </div>
+
+        <div id="screen-stats" class="screen">
+            <h1 style="font-size: 2.5rem;">📊 إحصائيات المفردات</h1>
+            <p style="color:#aaa;">تتبع أداءك العام لكل كلمة (IQ: مستوى الحفظ, EF: معامل السهولة).</p>
+            <div class="stats-grid" id="stats-container">
+                </div>
+        </div>
+        
+        <div id="screen-settings" class="screen">
+            <h1 style="font-size: 2.5rem;">⚙️ الإعدادات</h1>
+            <p style="color:#aaa;">إدارة الذاكرة الدائمة للنظام التكيفي.</p>
+            
+            <div style="width:100%; max-width: 400px; margin-top: 30px; text-align: right;">
+                <h3 style="color: var(--primary); font-size: 1.2rem; margin-bottom: 10px;">إعادة تعيين المحرك (Hard Reset)</h3>
+                <p style="font-size: 0.9rem; color:#aaa;">مسح جميع الإحصائيات (EF/IQ/مواعيد المراجعة). تبدأ من الصفر.</p>
+                
+                <button class="btn" style="background:var(--accent); color:#fff; border-color:#8e0046;" onclick="game.resetPersistentData()">
+                    مسح جميع البيانات المخزنة
+                </button>
+            </div>
+        </div>
+        
+        <div id="toast" style="position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-150px); background: #333; color: white; padding: 15px 25px; border-radius: 8px; z-index: 1000; opacity: 0; transition: all 0.6s cubic-bezier(0.68, -0.55, 0.27, 1.55); min-width: 250px; text-align: center;">
+            <h4 style="margin:0; color:var(--warning); font-size: 1.1rem;">إشعار!</h4>
+            <span id="toast-msg" style="font-size: 0.9rem;"></span>
+        </div>
+
+    </div>
+
+<script>
+// --- VOCABULARY DATA (Grouped by Modules and Stages) ---
+const modules = [
+    { id: 1, name: "Module 1: Clinical Foundations", stages: [
+        { id: 1, name: "المرحلة 1: الطوارئ الأساسية", words: [
+            { en: "Administer", ar: "يُعطي دواء / يُدير", type: "v" },
+            { en: "Attention", ar: "اهتمام / انتباه", type: "n" },
+            { en: "Chaos", ar: "فوضى", type: "n" },
+            { en: "Chest", ar: "صدر", type: "n" },
+            { en: "Collapse", ar: "ينهار / يتهاوى", type: "n-v" },
+            { en: "Consciousness", ar: "الوعي", type: "n" },
+            { en: "CPR", ar: "الإنعاش القلبي", type: "n" },
+            { en: "Emergency", ar: "طوارئ", type: "n" },
+            { en: "Pulse", ar: "نبض", type: "n" },
+            { en: "Victim", ar: "ضحية", type: "n" },
+        ]},
+        { id: 2, name: "المرحلة 2: الرعاية المركزة", words: [
+            { en: "Heartbreaking", ar: "مؤلم / مُحزن", type: "adj" },
+            { en: "Paramedic", ar: "مُسعف", type: "n" },
+            { en: "Rewarding", ar: "مُرضي", type: "adj" },
+            { en: "Shift", ar: "وردية عمل", type: "n" },
+            { en: "Anxiously", ar: "بتوتر / بقلق", type: "adv" },
+            { en: "Arise", ar: "يبدأ / ينشأ", type: "v" },
+            { en: "Calmness", ar: "هدوء", type: "n" },
+            { en: "Care", ar: "رعاية", type: "n-v" },
+            { en: "Challenge", ar: "تحدي", type: "n-v" },
+            { en: "Colleague", ar: "زميل عمل", type: "n" },
+        ]}
+    ]},
+    { id: 2, name: "Module 2: Advanced Therapeutics", stages: [
+        { id: 3, name: "المرحلة 3: الجراحة المتقدمة", words: [
+            { en: "Compression", ar: "ضغط", type: "n" },
+            { en: "Contaminated", ar: "ملوث", type: "adj" },
+            { en: "Document", ar: "يُوثق", type: "v" },
+            { en: "Elderly", ar: "كبير السن", type: "adj" },
+            { en: "Operator", ar: "عامل هاتف", type: "n" },
+            { en: "Fulfilled", ar: "شاعر بالرضا", type: "adj" },
+            { en: "Procedure", ar: "إجراء", type: "n" },
+            { en: "Regain", ar: "يستعيد", type: "v" },
+            { en: "Relieve", ar: "يخفف الألم", type: "v" },
+            { en: "Surgery", ar: "جراحة", type: "n" }
+        ]},
+        { id: 4, name: "المرحلة 4: أساسيات الأدوية", words: [ // NEW STAGE
+            { en: "Dose", ar: "جرعة", type: "n" },
+            { en: "Injection", ar: "حقنة / حَقن", type: "n-v" },
+            { en: "Prescribe", ar: "يصف دواء", type: "v" },
+            { en: "Side Effect", ar: "أثر جانبي", type: "n" },
+            { en: "Metabolism", ar: "الأيض", type: "n" },
+        ]}
+    ]}
+];
+
+// Flatten all words for easy indexing (vocabDB)
+const vocabDB = modules.flatMap(mod => mod.stages.flatMap(stage => stage.words));
+
+// --- CORE GAME ENGINE ---
+const game = {
+    // Game State
+    roundCount: 0,
+    health: 100,
+    currentModuleIdx: 0, 
+    currentStageIdx: 0, 
+    timer: null,
+    isBusy: false,
+    currentWord: null,
+    
+    // Persistent Storage (The 'Deep Adaptive Engine' parameters)
+    wordStats: {}, 
+    
+    init() {
+        const storedStats = localStorage.getItem('medical_zenith_core_v3_stats');
+        
+        if (storedStats) {
+            this.wordStats = JSON.parse(storedStats);
+        } else {
+            // Initialize stats with Deep Adaptive parameters
+            vocabDB.forEach((word) => {
+                this.wordStats[word.en] = { 
+                    correct: 0, 
+                    wrong: 0, 
+                    iq: 50, // Intelligence Quotient score (0-100)
+                    interval: 0, // Current review interval (in days)
+                    easeFactor: 2.5, // SuperMemo Ease Factor (2.5 initial)
+                    consecutiveCorrect: 0, // For SR algorithm
+                    nextReview: 0, // Timestamp (Date.now()) for next review
+                    lastError: false
+                };
+            });
+        }
+        
+        this.updateOverallEF();
+        this.saveStats();
+    },
+
+    saveStats() {
+        localStorage.setItem('medical_zenith_core_v3_stats', JSON.stringify(this.wordStats));
+    },
+    
+    // Calculates the average Ease Factor across all words
+    updateOverallEF() {
+        if (Object.keys(this.wordStats).length === 0) return 0;
+        const totalEF = Object.values(this.wordStats).reduce((sum, stat) => sum + stat.easeFactor, 0);
+        const overallEF = (totalEF / Object.keys(this.wordStats).length).toFixed(2);
+        
+        document.getElementById('overall-ef').textContent = `${overallEF}x`;
+    },
+
+    resetPersistentData() {
+        if(confirm("هل أنت متأكد من مسح جميع بيانات المحرك (EF/IQ/مواعيد المراجعة)؟ سيتم إعادة تعيين النظام بالكامل.")) {
+            localStorage.removeItem('medical_zenith_core_v3_stats');
+            this.init(); 
+            this.showToast("تم مسح بيانات المحرك بنجاح. يبدأ النظام من جديد.", '🗑️');
+            this.showScreen('screen-start');
+        }
+    },
+
+    start() {
+        this.roundCount = 0;
+        this.health = 100;
+        this.currentModuleIdx = 0;
+        this.currentStageIdx = 0;
+        this.updateOverallEF();
+
+        this.showScreen('screen-game');
+        this.updateUI();
+        this.nextTurn();
+        
+        if (this.timer) clearInterval(this.timer);
+        this.timer = setInterval(() => this.loop(), 100);
+    },
+    
+    loop() {
+        // Health decay logic (simplified for V3)
+        this.health -= 0.2; 
+        
+        if (this.health <= 0) {
+            this.health = 0;
+            this.endGame();
+        }
+        this.updateHealthBar();
+    },
+    
+    // --- CORE LOGIC: INTELLIGENT PRIORITY QUEUE ---
+    getDueWords() {
+        const now = Date.now();
+        const currentModule = modules[this.currentModuleIdx];
+        const currentStage = currentModule.stages[this.currentStageIdx];
+        const wordsInCurrentStage = currentStage.words;
+        
+        let dueWords = [];
+        let lowMasteryPool = []; // Words with correct < 3
+        let highMasteryPool = []; // Words with correct >= 3 (The Mastered Pool)
+
+        // 1. Populate Pools and check Priority 1 (Immediate Failure)
+        for (const word of wordsInCurrentStage) {
+            const stats = this.wordStats[word.en];
+            
+            // Priority 1: Immediate Failure
+            if (stats.lastError) {
+                // Ensure the immediate error word is first, but keep it in its mastery pool
+                if (!dueWords.find(w => w.en === word.en)) dueWords.unshift(word);
+            }
+            
+            // Populate Mastery Pools
+            if (stats.correct < 3) {
+                lowMasteryPool.push(word);
+            } else {
+                highMasteryPool.push(word);
+            }
+        }
+        
+        // --- Selection Logic ---
+        let selectionPool = lowMasteryPool;
+        if (lowMasteryPool.length === 0) {
+            // User requirement fulfilled: only select from highMasteryPool if lowMasteryPool is empty
+            selectionPool = highMasteryPool;
+            if (highMasteryPool.length === 0) {
+                return dueWords; // All words in the current stage are fully mastered
+            }
+        }
+
+        // 2. Check Priority 2 (Overdue SR Words) in the selected pool (after immediate failure words)
+        let overdueWords = selectionPool.filter(word => {
+            const stats = this.wordStats[word.en];
+            return stats.nextReview <= now && !stats.lastError && !dueWords.find(w => w.en === word.en);
+        });
+        
+        if (overdueWords.length > 0) {
+            // Add overdue words to the queue (prioritize oldest first)
+            overdueWords.sort((a, b) => this.wordStats[a.en].nextReview - this.wordStats[b.en].nextReview);
+            dueWords.push(...overdueWords);
+        }
+
+        // 3. If no immediate/overdue words, pick the lowest IQ/least reviewed from the selection pool
+        if (dueWords.length === 0) {
+             const leastReviewed = selectionPool
+                .filter(word => !word.lastError) // Exclude last error (already handled by Priority 1.unshift)
+                .sort((a, b) => {
+                    // Prioritize low IQ, then least total correct answers
+                    const statsA = this.wordStats[a.en];
+                    const statsB = this.wordStats[b.en];
+                    if (statsA.iq !== statsB.iq) return statsA.iq - statsB.iq;
+                    return statsA.correct - statsB.correct; 
+                })[0];
+             if(leastReviewed) dueWords.push(leastReviewed);
+        }
+
+        return dueWords;
+    },
+
+    nextTurn() {
+        if (this.health <= 0) return;
+        this.isBusy = false;
+        this.roundCount++;
+
+        this.checkStageAdvance();
+        const dueWords = this.getDueWords();
+
+        if (dueWords.length === 0) {
+             // Try to advance module if stage is complete
+             this.checkModuleAdvance();
+             this.showToast("تم إتقان جميع الكلمات في الوحدة الحالية! يُرجى التحقق من لوحة 'المراجعات'.", '🎉');
+             this.endGame();
+             return;
+        }
+        
+        this.currentWord = dueWords[0];
+        
+        this.isEnglishQuestion = Math.random() < 0.5;
+        const questionText = this.isEnglishQuestion ? this.currentWord.en : this.currentWord.ar;
+        
+        const wordEl = document.getElementById('ui-word');
+        wordEl.style.opacity = 0;
+        wordEl.style.transform = "scale(0.8)";
+        
+        setTimeout(() => {
+            let displayWord = questionText;
+            
+            if (this.wordStats[this.currentWord.en].lastError) {
+                displayWord = `${questionText} <span class="attention-flag">🚨</span>`;
+            }
+
+            wordEl.innerHTML = displayWord;
+            
+            // Display current word EF and general info
+            const currentStageName = modules[this.currentModuleIdx].stages[this.currentStageIdx].name;
+            document.getElementById('ui-type').textContent = this.isEnglishQuestion ? this.currentWord.type.toUpperCase() : currentStageName;
+            
+            const efDisplay = this.wordStats[this.currentWord.en].easeFactor.toFixed(2);
+            document.getElementById('ui-current-iq').textContent = `EF: ${efDisplay}`;
+            
+            wordEl.style.opacity = 1;
+            wordEl.style.transform = "scale(1)";
+            this.generateOptions();
+        }, 200);
+    },
+
+    generateOptions() {
+        const answerKey = this.isEnglishQuestion ? 'ar' : 'en';
+        const correctValue = this.currentWord[answerKey];
+        
+        const pool = vocabDB.filter(word => word.en !== this.currentWord.en);
+        const opts = [this.currentWord];
+        
+        for (let i = 0; i < 3; i++) {
+            const rand = Math.floor(Math.random() * pool.length);
+            opts.push(pool[rand]);
+            pool.splice(rand, 1);
+        }
+        
+        opts.sort(() => Math.random() - 0.5);
+        
+        const container = document.getElementById('ui-options');
+        container.innerHTML = '';
+        
+        opts.forEach(opt => {
+            const btn = document.createElement('div');
+            btn.className = 'opt-btn';
+            btn.textContent = opt[answerKey];
+            btn.onclick = () => this.handleAnswer(opt, btn, correctValue);
+            container.appendChild(btn);
+        });
+    },
+
+    // --- CORE LOGIC: ADAPTIVE SR ALGORITHM ---
+    handleAnswer(opt, btn, correctValue) {
+        if (this.isBusy || this.health <= 0) return;
+        this.isBusy = true;
+        
+        const wordKey = this.currentWord.en;
+        const stats = this.wordStats[wordKey];
+        
+        // Quality of response grade (4: correct, 0: wrong)
+        const grade = opt.en === wordKey ? 4 : 0; 
+        
+        if (grade >= 3) {
+            // Correct Answer (Grade 3 or 4)
+            btn.classList.add('correct');
+            this.health = Math.min(100, this.health + 10);
+            
+            stats.correct++;
+            stats.lastError = false;
+            stats.iq = Math.min(100, stats.iq + 5); 
+            stats.consecutiveCorrect++;
+
+            // 1. Update Ease Factor (EF): SM-2 algorithm adjustment
+            // EF = EF + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02))
+            const newEF = stats.easeFactor + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02));
+            stats.easeFactor = Math.max(1.3, newEF); // EF minimum is 1.3
+            
+            // 2. Calculate next Interval (I)
+            let daysToWait;
+            if (stats.consecutiveCorrect === 1) {
+                daysToWait = 1; // First correct answer: 1 day
+            } else if (stats.consecutiveCorrect === 2) {
+                daysToWait = 6; // Second correct answer: 6 days
+            } else {
+                // Subsequent correct answers: I(n) = I(n-1) * EF
+                daysToWait = Math.round(stats.interval * stats.easeFactor);
+                if (daysToWait < stats.interval) daysToWait = stats.interval + 1; // Safety net
+            }
+            
+            stats.interval = daysToWait;
+            stats.nextReview = Date.now() + (daysToWait * 24 * 60 * 60 * 1000);
+            
+        } else {
+            // Wrong Answer (Grade 0, 1, or 2 - treated as 0 here)
+            btn.classList.add('wrong');
+            this.health -= 30;
+            
+            stats.wrong++;
+            stats.lastError = true;
+            stats.iq = Math.max(1, stats.iq - 15); 
+            stats.consecutiveCorrect = 0; // Reset
+            
+            // Reset Interval and decrease EF
+            stats.interval = 0;
+            stats.easeFactor = Math.max(1.3, stats.easeFactor - 0.2);
+            stats.nextReview = Date.now(); // Immediately due for review
+
+            Array.from(document.getElementById('ui-options').children).forEach(child => {
+                if (child.textContent === correctValue) child.classList.add('correct');
+            });
+        }
+        
+        this.updateOverallEF(); 
+        this.saveStats();
+        this.updateUI();
+        
+        if (this.health > 0) {
+            setTimeout(() => this.nextTurn(), 1000);
+        }
+    },
+
+    checkStageAdvance() {
+        const currentStage = modules[this.currentModuleIdx].stages[this.currentStageIdx];
+        const mastery = this.getStageMastery();
+        
+        if (mastery >= 90) { // If average IQ of stage words is 90% or higher
+            if (this.currentStageIdx < modules[this.currentModuleIdx].stages.length - 1) {
+                this.currentStageIdx++;
+                this.showToast(`تم إنجاز المرحلة!`, modules[this.currentModuleIdx].stages[this.currentStageIdx].name);
+            } else {
+                this.checkModuleAdvance();
+            }
+        }
+    },
+
+    checkModuleAdvance() {
+        if (this.currentModuleIdx < modules.length - 1) {
+            this.currentModuleIdx++;
+            this.currentStageIdx = 0; // Reset stage index for the new module
+            this.showToast(`تم فتح الوحدة الجديدة!`, modules[this.currentModuleIdx].name);
+        }
+    },
+
+    showToast(msg, title='إشعار!') {
+        const t = document.getElementById('toast');
+        t.querySelector('#toast-msg').textContent = msg;
+        t.querySelector('h4').textContent = title;
+        t.style.transform = 'translateX(-50%) translateY(0)';
+        t.style.opacity = 1;
+        setTimeout(() => {
+            t.style.transform = 'translateX(-50%) translateY(-150px)';
+            t.style.opacity = 0;
+        }, 3000);
+    },
+
+    getStageMastery() {
+        const currentStage = modules[this.currentModuleIdx].stages[this.currentStageIdx];
+        const stageWords = currentStage.words;
+        let masteredIQ = 0;
+        
+        stageWords.forEach(word => {
+            masteredIQ += this.wordStats[word.en].iq;
+        });
+        // Mastery is measured by average IQ of words in the stage
+        return Math.floor(masteredIQ / stageWords.length);
+    },
+
+    updateHealthBar() {
+        const bar = document.getElementById('ui-health');
+        bar.style.width = `${Math.max(0, this.health)}%`;
+        if (this.health < 20) bar.style.backgroundColor = 'var(--accent)';
+        else if (this.health < 50) bar.style.backgroundColor = 'var(--warning)';
+        else bar.style.backgroundColor = 'var(--success)';
+    },
+
+    updateUI() {
+        document.getElementById('ui-round-count').textContent = `الجولة: ${this.roundCount}`;
+        
+        const currentModule = modules[this.currentModuleIdx];
+        const currentStage = currentModule.stages[this.currentStageIdx];
+
+        const modBadge = document.getElementById('ui-module');
+        modBadge.textContent = currentModule.name;
+        
+        const mastery = this.getStageMastery();
+        document.getElementById('stage-name').textContent = currentStage.name;
+        document.getElementById('stage-progress-count').textContent = `${mastery}% IQ`;
+        document.getElementById('stage-bar').style.width = `${mastery}%`;
+        
+        this.updateHealthBar();
+    },
+
+    endGame() {
+        clearInterval(this.timer);
+        this.saveStats();
+        this.showScreen('screen-end');
+        
+        document.getElementById('end-rounds').textContent = this.roundCount;
+
+        const mContainer = document.getElementById('mistakes-container');
+        // Words that failed in this session and need immediate review (lastError=true)
+        const reviewWords = Object.keys(this.wordStats)
+            .filter(key => this.wordStats[key].lastError === true)
+            .map(key => vocabDB.find(w => w.en === key));
+            
+        mContainer.innerHTML = '';
+        
+        if (reviewWords.length === 0) {
+            mContainer.innerHTML = '<div style="padding:15px; color:var(--success); font-weight:bold;">سجل نظيف! لا توجد أخطاء في هذه الجلسة. 🎉</div>';
+        } else {
+            reviewWords.forEach(w => {
+                mContainer.innerHTML += `
+                    <div class="word-stat-item">
+                        <span>${w.en}</span>
+                        <span>${w.ar}</span>
+                    </div>
+                `;
+                this.wordStats[w.en].lastError = false; 
+            });
+            this.saveStats();
+        }
+    },
+
+    // --- SCREEN MANAGEMENT ---
+    showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => {
+            s.classList.remove('active');
+            if (s.id !== id) s.style.display = 'none'; 
+        });
+        
+        const screen = document.getElementById(id);
+        screen.style.display = 'flex';
+        setTimeout(() => screen.classList.add('active'), 10);
+        
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.classList.remove('active');
+            if (btn.getAttribute('data-screen') === id) {
+                btn.classList.add('active');
+            }
+        });
+    },
+    
+    // Render the next review screen
+    showNextReview() {
+        this.showScreen('screen-next-review');
+        const container = document.getElementById('review-list-container');
+        container.innerHTML = '';
+        const now = Date.now();
+
+        // Filter and sort only words that have achieved Mastery Threshold (correct >= 3)
+        const masteredWords = Object.keys(this.wordStats)
+            .filter(key => this.wordStats[key].correct >= 3)
+            .map(key => {
+                const word = vocabDB.find(w => w.en === key);
+                return {
+                    en: key,
+                    ar: word ? word.ar : 'N/A',
+                    stats: this.wordStats[key]
+                };
+            }).sort((a, b) => a.stats.nextReview - b.stats.nextReview);
+
+        if (masteredWords.length === 0) {
+            container.innerHTML = '<li style="padding:15px; color:#aaa;">لا توجد كلمات متقنة بالقدر الكافي حالياً لعرض جدول المراجعة. ركز على إتقان 3 إجابات صحيحة لكل كلمة أولاً!</li>';
+            return;
+        }
+
+        masteredWords.forEach(item => {
+            const { en, ar, stats } = item;
+            const nextReviewDate = new Date(stats.nextReview);
+            const isOverdue = stats.nextReview <= now;
+            
+            let dateString;
+            if (isOverdue) {
+                dateString = '⚠️ مراجعة الآن! (ظهرت بعد نسيانها)';
+            } else if (stats.interval === 0) {
+                 dateString = '🆕 جولة أولى/إعادة تعيين';
+            } else {
+                dateString = nextReviewDate.toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' });
+            }
+
+            container.innerHTML += `
+                <li class="review-item ${isOverdue ? 'overdue' : ''}">
+                    <span class="review-word">${en} (${ar})</span>
+                    <span class="review-date">${dateString}</span>
+                </li>
+            `;
+        });
+    },
+
+    // Render the statistics screen
+    showStats() {
+        this.showScreen('screen-stats');
+        const container = document.getElementById('stats-container');
+        container.innerHTML = '';
+        
+        // Sort by 'IQ' score (lowest first to prioritize weak words)
+        const sortedStats = Object.keys(this.wordStats)
+            .map(key => ({ 
+                word: vocabDB.find(w => w.en === key), 
+                stats: this.wordStats[key] 
+            }))
+            .sort((a, b) => a.stats.iq - b.stats.iq); 
+
+        sortedStats.forEach(item => {
+            const { word, stats } = item;
+            if (word) {
+                const iqColor = stats.iq < 50 ? 'var(--accent)' : stats.iq < 80 ? 'var(--warning)' : 'var(--success)';
+                const reviewDays = stats.interval;
+                
+                container.innerHTML += `
+                    <div class="word-stat-item" style="border-right-color: ${iqColor};">
+                        <div style="display:flex; align-items:center;">
+                            <span class="stat-word-en">${word.en}</span>
+                            <span class="stat-word-ar">${word.ar}</span>
+                        </div>
+                        <div class="stat-counters">
+                            <span class="stat-iq" style="color: ${iqColor};">IQ: ${stats.iq}%</span>
+                            <span class="stat-ef" style="color:var(--primary);">EF: ${stats.easeFactor.toFixed(2)}</span>
+                            <span style="font-size:0.8rem; color:#aaa;">(I: ${reviewDays} يوم)</span>
+                        </div>
+                    </div>
+                `;
+            }
+        });
+    }
+};
+
+// Initialize the game engine and load saved stats
+document.addEventListener('DOMContentLoaded', () => game.init());
+</script>
+</body>
+</html>
